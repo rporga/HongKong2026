@@ -1,6 +1,7 @@
 {
   "name": "Hong Kong 2026",
   "short_name": "HK 2026",
+  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -8,18 +9,11 @@
   "theme_color": "#ffffff",
   "icons": [
     {
-      "src": "app-icon-192.png",
+      "src": "/hk-couple-v5-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "app-icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ],
-  "id": "./",
   "description": "Hong Kong Travel Guide"
 }
