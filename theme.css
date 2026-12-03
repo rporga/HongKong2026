@@ -51,3 +51,6 @@ input,select,textarea{color:var(--ink)}input::placeholder{color:var(--muted)}
 
 /* Concept 1 emblem, without changing the title typography. */
 .tripEmblem{display:block;flex:0 0 auto;width:64px;height:64px;object-fit:contain;align-self:flex-end;margin-bottom:2px}@media(min-width:700px){.tripEmblem{width:82px;height:82px}}@media(max-width:360px){.tripEmblem{width:48px;height:48px}}
+
+/* Seamless Concept 1 mark: no tile, border, shadow or raster image. */
+.tripEmblem{color:var(--ink);--emblem-red:var(--red);--emblem-yellow:var(--yellow);background:none;border:0;box-shadow:none;border-radius:0;overflow:visible;opacity:1}
