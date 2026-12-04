@@ -1,12 +1,13 @@
 const {get,put}=require('@vercel/blob');
 const pulse=require('../lib/pulse');
+const flightPlan=require('../flight-plan-engine');
 const {randomBytes,createHash,timingSafeEqual}=require('node:crypto');
 const token=()=>randomBytes(32).toString('hex'),hash=s=>createHash('sha256').update(s).digest('hex'),hex=(s,n)=>typeof s==='string'&&s.length===n&&/^[a-f0-9]+$/.test(s);
 const same=(a,b)=>hex(a,64)&&hex(b,64)&&timingSafeEqual(Buffer.from(a,'hex'),Buffer.from(b,'hex'));
 const path=id=>'sync02/'+id+'.json';
 const safeText=(s,n)=>typeof s==='string'?s.trim().slice(0,n):'';
 function fail(status,message){throw Object.assign(new Error(message),{status})}
-function publicRoom(r,role){const other=role===0?1:0,now=Date.now();const location=r.locations[other];return {paired:!!r.members[1],role,expires:r.expires,done:r.done,food:r.food,saved:r.saved[role],matches:r.saved[role].filter(x=>r.saved[other].includes(x)),meeting:r.meeting,proposal:r.proposal,partnerLocation:location&&now-location.at<45000?location:null,sharing:!!r.locations[role]&&now-r.locations[role].at<45000,revision:r.revision,pulse:pulse.publicPulse(r,role)}}
+function publicRoom(r,role){const other=role===0?1:0,now=Date.now();const location=r.locations[other];return {paired:!!r.members[1],role,expires:r.expires,done:r.done,food:r.food,saved:r.saved[role],matches:r.saved[role].filter(x=>r.saved[other].includes(x)),meeting:r.meeting,proposal:r.proposal,partnerLocation:location&&now-location.at<45000?location:null,sharing:!!r.locations[role]&&now-r.locations[role].at<45000,revision:r.revision,pulse:pulse.publicPulse(r,role),flightPlan:r.flightPlan||null}}
 async function read(id){const b=await get(path(id),{access:'private',useCache:false});if(!b||b.statusCode!==200)fail(404,'Trip unavailable');return {r:JSON.parse(await new Response(b.stream).text()),etag:b.blob.etag||b.etag}}
 async function write(id,r,etag){return put(path(id),JSON.stringify(r),{access:'private',contentType:'application/json',addRandomSuffix:false,allowOverwrite:!!etag,...(etag?{ifMatch:etag}:{})})}
 function auth(r,t){const h=hash(t);const role=r.members.findIndex(x=>same(x,h));if(role<0)fail(403,'Invalid device');return role}
@@ -19,6 +20,7 @@ else if(op==='meeting'||op==='proposal'){if(!r.members[1])fail(409,'Pair another
 else if(op==='respond'){const k=d.kind;if(!['meeting','proposal'].includes(k)||!r[k]||r[k].id!==d.id||r[k].status!=='pending'||r[k].by===role||!['accepted','declined'].includes(d.status))fail(400,'Invalid response');r[k].status=d.status}
 else if(op==='location'){if(!r.members[1])fail(409,'Pair another device first');const {lat,lng,accuracy,stamp}=d;if(!Number.isFinite(stamp)||Math.abs(Date.now()-stamp)>60000)fail(400,'Stale position');r.locationStamp||=[0,0];if(stamp<=r.locationStamp[role])return;r.locationStamp[role]=stamp;if(![lat,lng,accuracy].every(Number.isFinite)||lat<22.1||lat>22.6||lng<113.8||lng>114.45||accuracy<0||accuracy>5000)fail(400,'Location outside Hong Kong or too inaccurate');r.locations[role]={lat,lng,accuracy,at:Date.now()}}
 else if(op==='stop'){r.locationStamp||=[0,0];r.locationStamp[role]=Math.max(r.locationStamp[role],Math.min(Date.now()+5000,Number(d.stamp)||Date.now()));r.locations[role]=null}
+else if(op==='flight-plan'){const f=flightPlan.clean(d);f.updated=Date.now();r.flightPlan=f}
 else if(op==='push-config'){r.pulse||=[null,null];if(d.enabled===false){r.pulse[role]=null}else{const sub=pulse.subscription(d.subscription);if(!sub)fail(400,'Unsupported push subscription');r.pulse[role]={subscription:sub,prefs:pulse.prefs(d.prefs),lastBrief:r.pulse[role]?.lastBrief||''}}}
 else if(op==='push-prefs'){if(!r.pulse?.[role]?.subscription)fail(409,'Enable notifications first');r.pulse[role].prefs=pulse.prefs(d.prefs)}
 else if(op==='leave'){r.pulse=[null,null];r.members[role]=null;r.invite=null;r.locations=[null,null];r.expires=0}
